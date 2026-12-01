@@ -161,10 +161,10 @@ public sealed class PatchStateStore(AppPaths paths)
     /// <summary>壊れた記録の例外（原因と、利用者ができる直し方を添える）。</summary>
     private static PatchException Corrupted(string path, string detail, Exception? inner)
     {
+        // 記録を読む段階ではどの配信元のゲームか分からないため、Steam 版と GOG 版の両方の直し方を並べる
         var message =
             $"パッチ適用記録が壊れています: {path}\n{detail}\n" +
-            "このファイルを削除してから、Steam のライブラリで Dead Age 2 を右クリック →「プロパティ」→「インストール済みファイル」→" +
-            "「ゲームファイルの整合性を確認」を実行すると、元の状態に戻せます。";
+            $"このファイルを削除してから、{StoreTexts.RepairActionAnyStore}を実行すると、元の状態に戻せます。";
         return inner is null ? new PatchException(message) : new PatchException(message, inner);
     }
 

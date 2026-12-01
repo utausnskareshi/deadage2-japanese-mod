@@ -70,7 +70,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
     {
         var notes = new List<string>();
         Report(progress, "事前確認をしています…", 0.01);
-        logger.Info($"日本語化を開始します（ツール v{PatcherVersion}、ゲーム {game.RootDir}、build {game.BuildId ?? "不明"}）。");
+        logger.Info($"日本語化を開始します（ツール v{PatcherVersion}、ゲーム {game.RootDir}、{game.Description}）。");
         using var operationLock = AcquireOperationLock();
         EnsureGameNotRunning();
         EnsureRequiredFiles(game);
@@ -116,9 +116,9 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
             File.WriteAllText(Path.Combine(backupDir, IncompleteBackupMarker), "このバックアップは作成途中です（DeadAge2JP）。");
             await BackupAsync(game, originals, backupDir, progress, cancellationToken).ConfigureAwait(false);
             Directory.CreateDirectory(paths.WorkDir);
-            var tableSummaries = ProcessBundle(GameConstants.DataBundleRelativePath,
+            var tableSummaries = ProcessBundle(game.Store, GameConstants.DataBundleRelativePath,
                 () => PatchDataBundle(game, data, translations, font, dataTemp, progress, cancellationToken));
-            ProcessBundle(GameConstants.PrefabsBundleRelativePath,
+            ProcessBundle(game.Store, GameConstants.PrefabsBundleRelativePath,
                 () => PatchPrefabsBundle(game, data, font, prefabsTemp, progress, cancellationToken));
 
             var tempOutputs = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -210,8 +210,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
                     // 記録を失った状態で再適用すると、日本語化済みのファイルを「元ファイル」としてバックアップしてしまうため止める
                     throw new PatchException(
                         "このゲームのファイルはすでに日本語化されていますが、適用記録が見つかりません。\n" +
-                        "Steam のライブラリで Dead Age 2 を右クリック →「プロパティ」→「インストール済みファイル」→" +
-                        "「ゲームファイルの整合性を確認」で元に戻してから、もう一度実行してください。");
+                        $"{StoreTexts.RepairAction(game.Store)}で元に戻してから、もう一度実行してください。");
                 }
                 var result = TranslationApplier.Apply(
                     table,
@@ -334,8 +333,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
 
         var state = _store.Load(game.RootDir) ?? throw new PatchException(
             "日本語化の適用記録が見つかりません。\n" +
-            "Steam のライブラリで Dead Age 2 を右クリック →「プロパティ」→「インストール済みファイル」→" +
-            "「ゲームファイルの整合性を確認」を実行すると、元の状態に戻せます。");
+            $"{StoreTexts.RepairAction(game.Store)}を実行すると、元の状態に戻せます。");
         EnsureWritable(game);
         // 以前の処理が中断していた場合の残りを片付ける（この記録が参照するバックアップは残す）
         CleanUpLeftovers(game, current: state);
@@ -355,7 +353,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
             }
             if (now is not null && now != file.PatchedSha256)
             {
-                // Steam の更新で別内容に置き換わったファイルを古いバックアップで上書きすると壊れるため触らない
+                // ゲームの更新（Steam・GOG GALAXY）で別内容に置き換わったファイルを古いバックアップで上書きすると壊れるため触らない
                 logger.Warn($"{file.RelativePath} はパッチ適用後に変更されています（ゲーム更新の可能性）。復元せずそのままにします。");
                 notes.Add($"{file.RelativePath} はゲームの更新で置き換わっていたため、そのままにしました。");
                 continue;
@@ -370,7 +368,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
             {
                 throw new PatchException(
                     $"バックアップが見つかりません: {file.BackupPath}\n" +
-                    "Steam の「ゲームファイルの整合性を確認」を実行すると、元の状態に戻せます。");
+                    $"{StoreTexts.RepairActionShort(game.Store)}を実行すると、元の状態に戻せます。");
             }
 
             var temp = target + ".jptmp";
@@ -380,7 +378,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
                 var copied = await FileHash.Sha256Async(temp, cancellationToken).ConfigureAwait(false);
                 if (copied != file.OriginalSha256)
                 {
-                    throw new PatchException($"バックアップの内容が記録と一致しません: {file.BackupPath}\nSteam の「ゲームファイルの整合性を確認」で元に戻してください。");
+                    throw new PatchException($"バックアップの内容が記録と一致しません: {file.BackupPath}\n{StoreTexts.RepairActionShort(game.Store)}で元に戻してください。");
                 }
                 File.Move(temp, target, overwrite: true);
                 logger.Info($"{file.RelativePath} を復元しました。");
@@ -393,7 +391,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
                 // 記録とバックアップは残るので、しばらく待ってからもう一度「元に戻す」を実行すれば続きから戻せる
                 throw new PatchException(
                     $"ゲームのファイルを元に戻せませんでした: {target}\n" +
-                    "ほかのプログラム（ゲーム本体・Steam・ウイルス対策ソフトなど）がファイルを使用中の可能性があります。" +
+                    $"ほかのプログラム（ゲーム本体・{StoreTexts.ClientName(game.Store)}・ウイルス対策ソフトなど）がファイルを使用中の可能性があります。" +
                     "しばらく待ってから、もう一度「元に戻す」を実行してください。\n詳細: " + ex.Message, ex);
             }
             finally
@@ -470,7 +468,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
                 logger.Error("自動での復旧にも失敗しました。バックアップを残します。", rollbackEx);
                 throw new PatchException(
                     $"ゲームのファイルを置き換えられず、自動での復旧にも失敗しました。\nバックアップ: {backupDir}\n" +
-                    "このツールの「元に戻す」、または Steam の「ゲームファイルの整合性を確認」で元に戻してください。", rollbackEx)
+                    $"このツールの「元に戻す」、または {StoreTexts.RepairActionShort(game.Store)}で元に戻してください。", rollbackEx)
                 {
                     KeepBackup = true,
                 };
@@ -480,7 +478,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
             // 管理者で再起動しても解決しないため、再起動は勧めず、待ってからの再実行を案内する
             throw new PatchException(
                 "ゲームのファイルを置き換えられませんでした（変更は取り消しました）。\n" +
-                "ほかのプログラム（ゲーム本体・Steam・ウイルス対策ソフトなど）がファイルを使用中の可能性があります。" +
+                $"ほかのプログラム（ゲーム本体・{StoreTexts.ClientName(game.Store)}・ウイルス対策ソフトなど）がファイルを使用中の可能性があります。" +
                 "しばらく待ってから、もう一度実行してください。\n詳細: " + ex.Message, ex);
         }
     }
@@ -616,10 +614,10 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
     /// バンドルの読み書き中に起きた想定外の例外を、利用者向けの説明つきの PatchException にする。
     /// 事前確認を通った後でここが失敗するのは、ファイルが壊れているか（途中までのダウンロード等）、ゲームの更新で
     /// 形式が変わった場合がほとんど。そのまま「予期しないエラー」と出すと不具合と区別できず、直し方も伝わらないため、
-    /// Steam の整合性確認を案内する（元の例外は内側に残し、ログに詳細を記録する）。
+    /// 配信元（Steam の整合性確認・GOG GALAXY の認証/修復）での修復を案内する（元の例外は内側に残し、ログに詳細を記録する）。
     /// 一般的な入出力エラー（容量不足など。EndOfStream を除く）とキャンセルは、原因がそのまま伝わるよう包まない。
     /// </summary>
-    private static T ProcessBundle<T>(string relativePath, Func<T> action)
+    private static T ProcessBundle<T>(GameStore store, string relativePath, Func<T> action)
     {
         try
         {
@@ -630,15 +628,15 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
         {
             throw new PatchException(
                 $"ゲームのファイル（{relativePath}）を読み込めませんでした。ゲームのファイルは変更していません。\n" +
-                "ファイルが壊れているか、ゲームの更新で形式が変わった可能性があります。Steam のライブラリで Dead Age 2 を右クリック →" +
-                "「プロパティ」→「インストール済みファイル」→「ゲームファイルの整合性を確認」を実行してから、もう一度お試しください。" +
+                $"ファイルが壊れているか、ゲームの更新で形式が変わった可能性があります。{StoreTexts.RepairAction(store)}" +
+                "を実行してから、もう一度お試しください。" +
                 "それでも直らない場合は、このツールの更新をお待ちください。\n詳細: " + ex.Message, ex);
         }
     }
 
-    /// <summary><see cref="ProcessBundle{T}(string, Func{T})"/> の戻り値なし版。</summary>
-    private static void ProcessBundle(string relativePath, Action action) =>
-        ProcessBundle(relativePath, () =>
+    /// <summary><see cref="ProcessBundle{T}(GameStore, string, Func{T})"/> の戻り値なし版。</summary>
+    private static void ProcessBundle(GameStore store, string relativePath, Action action) =>
+        ProcessBundle(store, relativePath, () =>
         {
             action();
             return 0;
@@ -719,7 +717,7 @@ public sealed class PatchService(AppPaths paths, IPatchLogger logger)
         var missing = GameInstallation.FindMissingFiles(game.RootDir);
         if (missing.Count > 0)
         {
-            throw new PatchException($"ゲームのファイルが不足しています: {string.Join("、", missing)}\nSteam の「ゲームファイルの整合性を確認」を実行してください。");
+            throw new PatchException($"ゲームのファイルが不足しています: {string.Join("、", missing)}\n{StoreTexts.RepairActionShort(game.Store)}を実行してください。");
         }
     }
 

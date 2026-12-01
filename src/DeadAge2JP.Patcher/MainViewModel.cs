@@ -71,9 +71,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string GameDir => _game.RootDir;
 
-    public string BuildText => _game.BuildId is null
-        ? "不明"
-        : $"{_game.BuildId}{(_game.BetaBranch is null ? string.Empty : $"（ベータ: {_game.BetaBranch}）")}";
+    /// <summary>配信元と版（例: 「Steam 版（ビルド 20299076）」「GOG 版 1.118-fix（ビルド …）」）。</summary>
+    public string BuildText => _game.Description;
 
     public string StatusText => _statusLoaded ? _statusView.Text : "状態を確認しています…";
 
@@ -140,7 +139,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>画面表示直後に呼ぶ（状態判定にはハッシュ計算で数秒かかるため非同期）。</summary>
     public async Task InitializeAsync()
     {
-        AppendLog($"ゲームフォルダ: {_game.RootDir}");
+        AppendLog($"ゲームフォルダ: {_game.RootDir}（{_game.Description}）");
         await RefreshStatusAsync();
     }
 

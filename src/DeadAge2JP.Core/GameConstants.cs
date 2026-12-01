@@ -1,14 +1,21 @@
 namespace DeadAge2JP.Core;
 
 /// <summary>
-/// Dead Age 2（Steam版）に関する固定値。
-/// ゲームの解析（2026-11 時点、build 20299076 / Unity 2021.3.36f1）で確認した事実をここに集約し、
+/// Dead Age 2（Steam 版・GOG 版）に関する固定値。
+/// ゲームの解析（2026-11 時点、Steam build 20299076 / Unity 2021.3.36f1）で確認した事実をここに集約し、
 /// ほかのコードにマジックナンバーや文字列を散らさないようにする。
+/// GOG 版（2026-12 時点、1.118-fix）も同じ Unity・同じファイル構成で、日本語化で扱う表とフォントは Steam 版と同一。
 /// </summary>
 public static class GameConstants
 {
     /// <summary>Steam の AppID。</summary>
     public const string SteamAppId = "951430";
+
+    /// <summary>GOG の製品 ID（レジストリ GOG.com\Games\{ID} とゲームフォルダの goggame-{ID}.info に使われる）。</summary>
+    public const string GogProductId = "1979865595";
+
+    /// <summary>GOG 版のゲームフォルダにある情報ファイル名（GOG 版かどうかの判定とビルド ID の取得に使う）。</summary>
+    public const string GogInfoFileName = "goggame-" + GogProductId + ".info";
 
     /// <summary>ゲーム本体の実行ファイル名（インストール検出の確認に使う）。</summary>
     public const string ExecutableName = "DeadAge2.exe";

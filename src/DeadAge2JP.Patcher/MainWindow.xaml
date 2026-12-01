@@ -47,7 +47,7 @@
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Grid.Column="0" Style="{StaticResource Label}" Text="インストール先" />
                 <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding GameDir}" />
-                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Label}" Text="ゲームのビルド" />
+                <TextBlock Grid.Row="1" Grid.Column="0" Style="{StaticResource Label}" Text="ゲームの版" />
                 <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding BuildText}" />
                 <TextBlock Grid.Row="2" Grid.Column="0" Style="{StaticResource Label}" Text="状態" />
                 <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Value}" Text="{Binding StatusText}"
